@@ -80,7 +80,7 @@ El workflow está en [.github/workflows/cicd.yml](.github/workflows/cicd.yml) y 
 | `build` | Descarga el modelo del bucket, construye la imagen de Docker con el modelo adentro y la sube a Artifact Registry con la etiqueta `<rama>-<commit>`. |
 | `promote` | Despliega la imagen en el servicio de Cloud Run de la rama, hace una prueba de humo contra el endpoint y guarda la accuracy del modelo como la nueva métrica de referencia del entorno. |
 
-Si una etapa falla, las siguientes no corren y el endpoint sigue sirviendo el modelo anterior.
+Si una etapa falla, las siguientes no corren y el endpoint sigue sirviendo el modelo anterior. Una ejecución completa tarda unos 2 minutos.
 
 ## Pruebas
 
@@ -121,6 +121,8 @@ Cada predicción agrega una línea al archivo del entorno:
 ```
 2026-12-06T18:14:42Z entorno=dev modelo=mnist-8 version=3f9c2a1 origen=dibujo prediccion=7 confianza=1.0000
 ```
+
+El campo `origen` dice de dónde vino la petición: `dibujo` o `archivo` desde la página, `api` desde `POST /predecir` y `prueba-humo` cuando la hace el pipeline después de desplegar.
 
 Como los objetos de Cloud Storage no se pueden modificar en sitio, la aplicación reescribe el archivo con una precondición sobre su generación y reintenta si otra petición lo cambió al mismo tiempo. Así no se pierden líneas con peticiones concurrentes.
 
