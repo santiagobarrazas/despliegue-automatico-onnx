@@ -1,0 +1,115 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [dev, prod]
+  workflow_dispatch:
+
+concurrency:
+  group: despliegue-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  ENTORNO: ${{ github.ref_name }}
+  REGION: ${{ vars.GCP_REGION }}
+  GCS_BUCKET: ${{ vars.GCS_BUCKET }}
+  SERVICIO: mnist-${{ github.ref_name }}
+  IMAGEN: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/modelos/mnist-app:${{ github.ref_name }}-${{ github.sha }}
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Descargar modelo, datos de prueba y metrica actual desde el bucket
+        run: scripts/descargar.sh prueba "$ENTORNO"
+      - name: Instalar dependencias
+        run: pip install -r requirements-dev.txt
+      - name: Evaluar el modelo
+        run: python -m scripts.evaluar
+      - name: Pruebas unitarias
+        run: python -m pytest -v
+      - uses: actions/upload-artifact@v7
+        with:
+          name: metricas
+          path: artefactos/metricas.json
+
+  build:
+    name: build
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      modelo: ${{ steps.modelo.outputs.nombre }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Descargar el modelo desde el bucket
+        id: modelo
+        run: |
+          scripts/descargar.sh modelo
+          echo "nombre=$(basename "$(grep '^MODELO_URI=' config/modelo.env | cut -d= -f2)" .onnx)" >> "$GITHUB_OUTPUT"
+      - name: Construir la imagen
+        run: |
+          docker build -t "$IMAGEN" \
+            --build-arg MODELO_NOMBRE="${{ steps.modelo.outputs.nombre }}" \
+            --build-arg VERSION="$GITHUB_SHA" .
+      - name: Subir la imagen a Artifact Registry
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker push "$IMAGEN"
+
+  promote:
+    name: promote
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ github.ref_name }}
+      url: ${{ steps.desplegar.outputs.url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Desplegar en Cloud Run
+        id: desplegar
+        run: |
+          gcloud run deploy "$SERVICIO" \
+            --image "$IMAGEN" \
+            --region "$REGION" \
+            --service-account "${{ vars.RUNTIME_SA }}" \
+            --allow-unauthenticated \
+            --set-env-vars "ENTORNO=$ENTORNO,PREDICCIONES_URI=gs://$GCS_BUCKET/predicciones/predicciones_$ENTORNO.txt" \
+            --cpu 1 --memory 512Mi --min-instances 0 --max-instances 2 \
+            --quiet
+          echo "url=$(gcloud run services describe "$SERVICIO" --region "$REGION" --format 'value(status.url)')" >> "$GITHUB_OUTPUT"
+      - name: Prueba de humo del endpoint
+        env:
+          MODELO_NOMBRE: ${{ needs.build.outputs.modelo }}
+        run: python3 scripts/prueba_humo.py "${{ steps.desplegar.outputs.url }}"
+      - uses: actions/download-artifact@v8
+        with:
+          name: metricas
+          path: artefactos
+      - name: Guardar la metrica del modelo desplegado
+        run: gcloud storage cp artefactos/metricas.json "gs://$GCS_BUCKET/metricas/$ENTORNO.json"
