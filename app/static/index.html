@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clasificador de dígitos</title>
+<style>
+  :root { --fondo: #f5f6f8; --tarjeta: #fff; --texto: #1d2330; --suave: #667085; --borde: #d9dde5; --acento: #2f6fed; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--fondo); color: var(--texto); }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 24px; background: var(--tarjeta); border-bottom: 1px solid var(--borde); }
+  header h1 { font-size: 20px; margin: 0 auto 0 0; }
+  .chip { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: #eef1f6; color: var(--suave); }
+  .chip.entorno { color: #fff; font-weight: 600; text-transform: uppercase; background: #8a93a6; }
+  .chip.entorno.dev { background: #d97706; }
+  .chip.entorno.prod { background: #15803d; }
+  main { max-width: 980px; margin: 24px auto; padding: 0 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  section { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 12px; padding: 20px; }
+  h2 { font-size: 15px; margin: 0 0 12px; color: var(--suave); font-weight: 600; }
+  canvas { width: 100%; max-width: 280px; aspect-ratio: 1; display: block; margin: 0 auto; border-radius: 8px; touch-action: none; cursor: crosshair; }
+  .botones { display: flex; gap: 8px; justify-content: center; margin: 14px 0; }
+  button { font: inherit; padding: 8px 18px; border-radius: 8px; border: 1px solid var(--borde); background: var(--tarjeta); cursor: pointer; }
+  button.principal { background: var(--acento); border-color: var(--acento); color: #fff; }
+  label.subir { display: block; text-align: center; font-size: 14px; color: var(--suave); }
+  #digito { font-size: 96px; font-weight: 700; text-align: center; line-height: 1; margin: 8px 0; }
+  #detalle { text-align: center; color: var(--suave); min-height: 20px; }
+  .barras { margin-top: 16px; display: grid; gap: 6px; }
+  .barra { display: grid; grid-template-columns: 16px 1fr 52px; gap: 8px; align-items: center; font-size: 13px; }
+  .barra div { height: 10px; background: #eef1f6; border-radius: 5px; overflow: hidden; }
+  .barra span.lleno { display: block; height: 100%; background: var(--acento); }
+  .ancho { grid-column: 1 / -1; }
+  pre { margin: 0; font-size: 12px; overflow-x: auto; background: #0f172a; color: #d6deeb; padding: 12px; border-radius: 8px; min-height: 60px; }
+  .error { color: #b42318; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Clasificador de dígitos MNIST</h1>
+  <span id="entorno" class="chip entorno">...</span>
+  <span id="modelo" class="chip">modelo</span>
+  <span id="version" class="chip">versión</span>
+</header>
+<main>
+  <section>
+    <h2>Dibuja un dígito del 0 al 9</h2>
+    <canvas id="lienzo" width="280" height="280"></canvas>
+    <div class="botones">
+      <button id="borrar">Borrar</button>
+      <button id="predecir" class="principal">Predecir</button>
+    </div>
+    <label class="subir">o sube una foto de un dígito <input id="archivo" type="file" accept="image/*"></label>
+  </section>
+  <section>
+    <h2>Predicción</h2>
+    <div id="digito">?</div>
+    <div id="detalle"></div>
+    <div id="barras" class="barras"></div>
+  </section>
+  <section class="ancho">
+    <h2>Últimas predicciones registradas en <span id="ruta">el bucket</span></h2>
+    <pre id="historial"></pre>
+  </section>
+</main>
+<script>
+const lienzo = document.getElementById("lienzo");
+const ctx = lienzo.getContext("2d");
+let dibujando = false;
+
+function limpiar() {
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+}
+
+function punto(evento) {
+  const caja = lienzo.getBoundingClientRect();
+  return [(evento.clientX - caja.left) * lienzo.width / caja.width, (evento.clientY - caja.top) * lienzo.height / caja.height];
+}
+
+lienzo.addEventListener("pointerdown", (e) => {
+  dibujando = true;
+  lienzo.setPointerCapture(e.pointerId);
+  ctx.beginPath();
+  ctx.moveTo(...punto(e));
+});
+lienzo.addEventListener("pointermove", (e) => {
+  if (!dibujando) return;
+  ctx.lineTo(...punto(e));
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 20;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.stroke();
+});
+lienzo.addEventListener("pointerup", () => { dibujando = false; });
+
+function mostrar(resultado) {
+  document.getElementById("digito").textContent = resultado.digito;
+  const aviso = resultado.registrada ? "" : " (no se pudo guardar en el registro)";
+  document.getElementById("detalle").textContent = `Confianza ${(resultado.confianza * 100).toFixed(1)}%${aviso}`;
+  document.getElementById("barras").innerHTML = resultado.probabilidades.map((p, i) =>
+    `<div class="barra"><strong>${i}</strong><div><span class="lleno" style="width:${(p * 100).toFixed(1)}%"></span></div>${(p * 100).toFixed(1)}%</div>`
+  ).join("");
+}
+
+function error(mensaje) {
+  const detalle = document.getElementById("detalle");
+  document.getElementById("digito").textContent = "?";
+  detalle.textContent = mensaje;
+  detalle.className = "error";
+}
+
+async function enviar(archivo, nombre, origen) {
+  document.getElementById("detalle").className = "";
+  const datos = new FormData();
+  datos.append("archivo", archivo, nombre);
+  const respuesta = await fetch(`predecir/imagen?origen=${origen}`, { method: "POST", body: datos });
+  const cuerpo = await respuesta.json();
+  if (!respuesta.ok) return error(cuerpo.detail || "Error al predecir");
+  mostrar(cuerpo);
+  cargarHistorial();
+}
+
+document.getElementById("borrar").addEventListener("click", limpiar);
+document.getElementById("predecir").addEventListener("click", () => {
+  lienzo.toBlob((blob) => enviar(blob, "dibujo.png", "dibujo"), "image/png");
+});
+document.getElementById("archivo").addEventListener("change", (e) => {
+  if (e.target.files.length) enviar(e.target.files[0], e.target.files[0].name, "archivo");
+});
+
+async function cargarHistorial() {
+  const respuesta = await fetch("predicciones?n=10");
+  if (!respuesta.ok) return;
+  const cuerpo = await respuesta.json();
+  document.getElementById("ruta").textContent = cuerpo.archivo;
+  document.getElementById("historial").textContent = cuerpo.lineas.join("\n") || "Todavía no hay predicciones";
+}
+
+async function cargarSalud() {
+  const salud = await (await fetch("salud")).json();
+  const entorno = document.getElementById("entorno");
+  entorno.textContent = salud.entorno;
+  entorno.classList.add(salud.entorno);
+  document.getElementById("modelo").textContent = `modelo ${salud.modelo}`;
+  document.getElementById("version").textContent = `versión ${salud.version}`;
+}
+
+limpiar();
+cargarSalud();
+cargarHistorial();
+</script>
+</body>
+</html>

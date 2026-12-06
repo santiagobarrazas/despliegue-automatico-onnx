@@ -1,0 +1,7 @@
+artefactos/
+*.onnx
+*.npz
+.venv/
+__pycache__/
+.pytest_cache/
+predicciones_*.txt
