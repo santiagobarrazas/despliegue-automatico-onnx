@@ -1,12 +1,15 @@
 import logging
+import random
+import threading
+import time
 from pathlib import Path
 
-from google.api_core.exceptions import PreconditionFailed
+from google.api_core.exceptions import NotFound, PreconditionFailed
 from google.cloud import storage
 
 log = logging.getLogger(__name__)
 
-INTENTOS = 5
+INTENTOS = 10
 
 
 class RegistroPredicciones:
@@ -14,6 +17,7 @@ class RegistroPredicciones:
 
     def __init__(self, uri: str):
         self.uri = uri
+        self.candado = threading.Lock()
         if uri.startswith("gs://"):
             bucket, _, ruta = uri[len("gs://"):].partition("/")
             self.blob_nombre = ruta
@@ -23,17 +27,18 @@ class RegistroPredicciones:
             self.ruta = Path(uri)
 
     def agregar(self, linea: str) -> None:
-        if self.bucket is None:
-            self.ruta.parent.mkdir(parents=True, exist_ok=True)
-            with self.ruta.open("a", encoding="utf-8") as archivo:
-                archivo.write(linea + "\n")
-            return
-        self._agregar_gcs(linea)
+        with self.candado:
+            if self.bucket is None:
+                self.ruta.parent.mkdir(parents=True, exist_ok=True)
+                with self.ruta.open("a", encoding="utf-8") as archivo:
+                    archivo.write(linea + "\n")
+            else:
+                self._agregar_gcs(linea)
 
     def _agregar_gcs(self, linea: str) -> None:
         # Los objetos de GCS no admiten append: se reescribe el archivo con una
-        # precondicion de generacion para no perder lineas si llegan dos peticiones a la vez.
-        for _ in range(INTENTOS):
+        # precondicion de generacion para no perder lineas si otra instancia escribe a la vez.
+        for intento in range(INTENTOS):
             try:
                 actual = self.bucket.get_blob(self.blob_nombre)
                 contenido = actual.download_as_bytes(if_generation_match=actual.generation) if actual else b""
@@ -44,8 +49,10 @@ class RegistroPredicciones:
                     if_generation_match=generacion,
                 )
                 return
-            except PreconditionFailed:
+            # NotFound: la generacion que se iba a leer ya fue reemplazada por otra escritura.
+            except (PreconditionFailed, NotFound):
                 log.info("El archivo %s cambio mientras se escribia, reintentando", self.uri)
+                time.sleep(min(2.0, 0.1 * 2**intento) * random.uniform(0.5, 1.5))
         raise RuntimeError(f"No se pudo escribir en {self.uri} despues de {INTENTOS} intentos")
 
     def ultimas(self, n: int) -> list[str]:
