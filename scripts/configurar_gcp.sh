@@ -28,6 +28,8 @@ gcloud artifacts repositories set-cleanup-policies modelos --location "$REGION" 
 # github-deployer: la cuenta que usa GitHub Actions. mnist-runtime: la que usa el contenedor.
 gcloud iam service-accounts create github-deployer --display-name "GitHub Actions"
 gcloud iam service-accounts create mnist-runtime --display-name "Servicio MNIST en Cloud Run"
+# Las cuentas nuevas tardan unos segundos en ser visibles para los permisos del bucket.
+sleep 30
 
 gcloud projects add-iam-policy-binding "$PROYECTO" --condition None \
   --member "serviceAccount:$DEPLOYER" --role roles/run.admin
