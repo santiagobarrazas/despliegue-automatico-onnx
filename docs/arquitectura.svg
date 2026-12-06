@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 420" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="flecha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="420" fill="#ffffff"/>
+
+  <rect x="20" y="70" width="150" height="60" rx="30" fill="#ffffff" stroke="#8c959f" stroke-width="2"/>
+  <text x="95" y="98" text-anchor="middle" font-size="17" fill="#1f2328">push a</text>
+  <text x="95" y="118" text-anchor="middle" font-size="17" fill="#1f2328">dev o prod</text>
+
+  <rect x="220" y="20" width="560" height="140" rx="10" fill="#f6f8fa" stroke="#d0d7de" stroke-width="2"/>
+  <text x="236" y="46" font-size="16" font-weight="600" fill="#57606a">GitHub Actions</text>
+  <g fill="#ddf4ff" stroke="#54aeff" stroke-width="2">
+    <rect x="250" y="70" width="140" height="60" rx="8"/>
+    <rect x="430" y="70" width="140" height="60" rx="8"/>
+    <rect x="610" y="70" width="140" height="60" rx="8"/>
+  </g>
+  <g font-size="20" font-weight="600" text-anchor="middle" fill="#0a3069">
+    <text x="320" y="107">test</text>
+    <text x="500" y="107">build</text>
+    <text x="680" y="107">promote</text>
+  </g>
+
+  <g fill="#e6f4ea" stroke="#34a853" stroke-width="2">
+    <rect x="200" y="260" width="200" height="72" rx="8"/>
+    <rect x="430" y="260" width="172" height="72" rx="8"/>
+    <rect x="640" y="260" width="182" height="72" rx="8"/>
+  </g>
+  <g text-anchor="middle" fill="#1f2328">
+    <text x="300" y="292" font-size="19" font-weight="600">Cloud Storage</text>
+    <text x="300" y="316" font-size="14" fill="#57606a">gs://mlops-onnx-sjb</text>
+    <text x="516" y="292" font-size="19" font-weight="600">Artifact</text>
+    <text x="516" y="316" font-size="19" font-weight="600">Registry</text>
+    <text x="731" y="292" font-size="19" font-weight="600">Cloud Run</text>
+    <text x="731" y="316" font-size="14" fill="#57606a">mnist-dev / mnist-prod</text>
+  </g>
+
+  <rect x="860" y="270" width="120" height="50" rx="25" fill="#ffffff" stroke="#8c959f" stroke-width="2"/>
+  <text x="920" y="301" text-anchor="middle" font-size="17" fill="#1f2328">Usuario</text>
+
+  <g fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#flecha)">
+    <path d="M170,100 H248"/>
+    <path d="M390,100 H428"/>
+    <path d="M570,100 H608"/>
+    <path d="M300,258 V132"/>
+    <path d="M370,258 V205 H470 V132"/>
+    <path d="M515,132 V258"/>
+    <path d="M700,132 V258"/>
+    <path d="M602,295 H638"/>
+    <path d="M860,295 H822"/>
+    <path d="M730,332 V380 H300 V334"/>
+  </g>
+
+  <g font-size="14" fill="#57606a">
+    <text x="292" y="200" text-anchor="end">modelo, datos</text>
+    <text x="292" y="218" text-anchor="end">y métrica</text>
+    <text x="420" y="196" text-anchor="middle">modelo</text>
+    <text x="523" y="200">imagen</text>
+    <text x="708" y="200">despliega</text>
+    <text x="515" y="402" text-anchor="middle">una línea por predicción (.txt)</text>
+  </g>
+</svg>

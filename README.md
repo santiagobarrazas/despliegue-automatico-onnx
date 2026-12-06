@@ -11,22 +11,7 @@ Sistema de CI/CD que lleva a producción nuevas versiones de un clasificador de 
 
 ## Arquitectura
 
-```mermaid
-flowchart LR
-    dev[push a dev o prod] --> test
-    subgraph Actions[GitHub Actions]
-        test --> build --> promote
-    end
-    bucket[(Cloud Storage<br>gs://mlops-onnx-sjb)]
-    bucket -- modelo, datos de prueba y metrica actual --> test
-    bucket -- modelo --> build
-    build -- imagen --> registry[Artifact Registry]
-    promote -- despliega --> run[Cloud Run<br>mnist-dev / mnist-prod]
-    registry --> run
-    promote -- nueva metrica --> bucket
-    usuario[Usuario] --> run
-    run -- una línea por predicción --> bucket
-```
+![Arquitectura del sistema](docs/arquitectura.svg)
 
 GitHub Actions entra a GCP con Workload Identity Federation, así que no hay llaves de cuentas de servicio guardadas en el repositorio ni en los secretos.
 
@@ -139,6 +124,7 @@ Como los objetos de Cloud Storage no se pueden modificar en sitio, la aplicació
 | `scripts/subir_artefactos.sh` | Sube los modelos y los datos de prueba al bucket |
 | `config/modelo.env` | Referencia al modelo y umbrales de las pruebas |
 | `Dockerfile` | Imagen del servicio con el modelo |
+| `docs/arquitectura.svg` | Diagrama de arquitectura |
 
 ## Correr en local
 
