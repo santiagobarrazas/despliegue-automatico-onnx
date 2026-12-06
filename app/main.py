@@ -34,7 +34,7 @@ def crear_app(modelo_path: str | None = None, predicciones_uri: str | None = Non
     version = os.environ.get("VERSION", "local")[:7]
     modelo = ModeloMNIST(modelo_path or os.environ.get("MODELO_PATH", "artefactos/modelo.onnx"))
     registro = RegistroPredicciones(predicciones_uri or os.environ.get("PREDICCIONES_URI", f"predicciones_{entorno}.txt"))
-    app = FastAPI(title="Clasificador de digitos MNIST (ONNX)", version=version)
+    app = FastAPI(title="Clasificador de dígitos MNIST (ONNX)", version=version)
 
     def responder(imagen: np.ndarray, origen: str) -> dict:
         digito, probs = modelo.predecir(imagen)
